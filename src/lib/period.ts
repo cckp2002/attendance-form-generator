@@ -30,13 +30,22 @@ export function periodRange(p: Period): [string, string] {
 }
 
 /**
- * 확인서가 기간에 속하는지는 "마지막 출결일"로 판단한다.
- * (확인서는 통합 단계에서 월 단위로 나뉘므로 월 선택에서는 그 달의 서류가 정확히 나온다.)
+ * 설정한 기간에 맞춰 확인서를 자른다: 기간 안의 날짜만 남긴 확인서를 돌려주고, 남는 날짜가 없으면 null.
+ * 원본 확인서는 바꾸지 않으며(같은 id), 수정은 원본에 적용된다.
  */
-export function inPeriod(c: Pick<Case, 'entries'>, p: Period): boolean {
+export function clipToPeriod(c: Case, p: Period, recordDates: Map<string, string>): Case | null {
   const [from, to] = periodRange(p);
-  const last = c.entries.map((e) => e.dateISO).sort().pop();
-  return !!last && last >= from && last <= to;
+  const inside = (iso: string) => iso >= from && iso <= to;
+  const entries = c.entries.filter((e) => inside(e.dateISO));
+  if (!entries.length) return null;
+  if (entries.length === c.entries.length) return c;
+  return {
+    ...c,
+    entries,
+    recordIds: c.recordIds.filter((id) => inside(recordDates.get(id) ?? '')),
+    merged: c.merged && entries.length > 1,
+    totalDays: c.entries.length,
+  };
 }
 
 /** 파일 이름·화면 표시용 */

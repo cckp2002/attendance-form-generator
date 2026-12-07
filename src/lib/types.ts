@@ -69,6 +69,8 @@ export interface Case {
   /** 결석 신고서 하단 "담임확인서" 날짜 (없으면 작성일과 같음) */
   confirmDate?: string;
   entries: DayEntry[];
+  /** 출력 기간에 맞춰 잘린 경우에만: 자르기 전 전체 일수 */
+  totalDays?: number;
   recordIds: string[];
   /** 자동 통합 여부 (기록 2건 이상) */
   merged: boolean;

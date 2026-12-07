@@ -116,6 +116,7 @@ export function ReviewStep({ periodBar, cases, records, cal, selected, setSelect
                   <td>{c.category}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {shortPeriod(c.entries, cal)}
+                    {c.totalDays && <div><span className="badge warn">기간에 맞춰 끊음 (전체 {c.totalDays}일 중 {c.entries.length}일)</span></div>}
                     {c.merged && <div><span className="badge info">{c.manual ? '수동 통합' : '자동 통합'} {c.entries.length}일</span></div>}
                   </td>
                   <td>{c.reason || <span className="muted">(없음)</span>}</td>

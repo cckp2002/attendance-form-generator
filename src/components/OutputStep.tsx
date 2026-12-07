@@ -87,7 +87,7 @@ export function OutputStep({ periodBar, label, cases, selectedIds, cal, engine, 
             {usable.map((c, i) => (
               <button key={c.id} className={c === cur ? 'active' : ''} onClick={() => setIdx(i)} role="option" aria-selected={c === cur}>
                 <b>{c.name}</b> <span className="muted small">{c.grade}-{c.classNo} {c.number}번</span> <DocBadge doc={c.docType} />
-                <div className="small muted">{c.category} · {shortPeriod(c.entries, cal)}</div>
+                <div className="small muted">{c.category} · {shortPeriod(c.entries, cal)}{c.totalDays ? ` · 전체 ${c.totalDays}일 중` : ''}</div>
               </button>
             ))}
             {!usable.length && <div className="muted" style={{ padding: 16 }}>출력할 확인서가 없습니다. 출력 기간을 바꾸거나 이전 단계에서 항목을 선택하세요.</div>}

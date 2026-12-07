@@ -14,7 +14,7 @@ import { parseWorkbook } from './lib/excel';
 import { buildCases, mergeCases, resetCaseIds, splitCase } from './lib/merge';
 import type { PdfEngine, PdfOptions } from './lib/pdf/generate';
 import { buildZip, downloadBlob, makeEngine, printPdf, type CustomTemplates } from './lib/runtime';
-import { defaultPeriod, inPeriod, periodLabel, type Period } from './lib/period';
+import { clipToPeriod, defaultPeriod, periodLabel, type Period } from './lib/period';
 import { sampleRecords } from './lib/sample';
 import { loadSettings, saveSettings } from './lib/settings';
 import type { Case, ParseIssue, RawRecord, Settings } from './lib/types';
@@ -201,14 +201,18 @@ export default function App() {
   };
 
   // 설정한 출력 기간에 해당하는 확인서만 검토·출력 화면에 넘긴다
-  const periodCases = cases.filter((c) => inPeriod(c, period));
+  // (useMemo 필수: 잘린 확인서 객체가 매번 새로 만들어지면 미리보기가 계속 다시 그려진다)
+  const periodCases = useMemo(() => {
+    const dates = new Map(records.map((r) => [r.id, r.dateISO]));
+    return cases.map((c) => clipToPeriod(c, period, dates)).filter((c): c is Case => !!c);
+  }, [cases, records, period]);
+  const preview = periodCases.find((c) => c.id === previewId) ?? cases.find((c) => c.id === previewId) ?? null;
   const periodIds = new Set(periodCases.flatMap((c) => c.recordIds));
   const periodRecords = records.filter((r) => periodIds.has(r.id));
   const periodBar = <PeriodBar period={period} onChange={setPeriod} count={periodCases.length} total={cases.length} />;
 
   const maxStep = cases.length ? 4 : 1;
   const edit = cases.find((c) => c.id === editId) ?? null;
-  const preview = cases.find((c) => c.id === previewId) ?? null;
 
   return (
     <div className="app">
