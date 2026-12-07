@@ -31,7 +31,7 @@ export function periodRange(p: Period): [string, string] {
 
 /**
  * 확인서가 기간에 속하는지는 "마지막 출결일"로 판단한다.
- * (월을 걸친 연속 출결이 두 달에 중복 출력되지 않도록, 끝난 달의 서류로 본다.)
+ * (확인서는 통합 단계에서 월 단위로 나뉘므로 월 선택에서는 그 달의 서류가 정확히 나온다.)
  */
 export function inPeriod(c: Pick<Case, 'entries'>, p: Period): boolean {
   const [from, to] = periodRange(p);

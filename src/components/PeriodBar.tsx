@@ -41,7 +41,7 @@ export function PeriodBar({ period, onChange, count, total }: { period: Period; 
         <span>이 기간의 확인서 <b>{count}건</b> <span className="muted small">/ 전체 {total}건</span></span>
       </div>
       <div className="muted small" style={{ marginTop: 6 }}>
-        마지막 출결일이 기간 안에 있는 확인서만 표시·출력합니다. (예: 10/30~11/2 연속 결석은 11월 서류)
+        마지막 출결일이 기간 안에 있는 확인서만 표시·출력합니다. 월을 걸친 연속 출결은 달별로 서류가 나뉩니다. (예: 10/30~11/2 결석 → 10월분 1장, 11월분 1장)
       </div>
     </div>
   );

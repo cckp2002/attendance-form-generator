@@ -11,11 +11,11 @@ describe('예시 데이터', () => {
   const cal = buildCalendar(DEFAULT_SETTINGS);
   const cases = buildCases(sampleRecords(), cal);
   it('연속 기록이 통합되고 첨부 내용이 반영됨', async () => {
-    expect(cases.length).toBe(6);
-    expect(cases.map((c) => c.entries.length).sort()).toEqual([2, 2, 3, 3, 5, 7]);
+    expect(cases.length).toBe(8); // 월을 걸친 결석은 2건
+    expect(cases.map((c) => c.entries.length).sort()).toEqual([1, 2, 2, 2, 3, 3, 5, 7]);
     const r = await new PdfEngine(loadAssets()).build(cases, { issueDateISO: '2026-11-09', schoolName: DEFAULT_SCHOOL, idFormat: 'text', cal, attachment: '진료확인서 1부' });
     const pages = (await extractPages(r.bytes)).map((p) => p.replace(/\s+/g, ''));
-    expect(pages.filter((p) => p.includes('진료확인서1부')).length).toBe(1); // 결석 신고서 1건
+    expect(pages.filter((p) => p.includes('진료확인서1부')).length).toBe(3); // 결석 신고서 3건
     // 학생별 작성일: 한 건만 다른 날짜
     const abs = cases.find((c) => c.docType === 'absence')!;
     const other = cases.find((c) => c.docType === 'late')!;

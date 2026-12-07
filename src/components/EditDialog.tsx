@@ -52,6 +52,9 @@ export function EditDialog({ c, cal, onSave, onSplit, onClose }: { c: Case; cal:
       seen.add(e.dateISO);
     }
     entries.sort((a, b) => a.dateISO.localeCompare(b.dateISO));
+    if (new Set(entries.map((e) => e.dateISO.slice(0, 7))).size > 1) {
+      return setErr('한 서류에는 같은 달의 날짜만 넣을 수 있습니다. (출결 서류는 월 단위로 작성) 다른 달의 날짜는 빼 주세요.');
+    }
     onSave({ ...c, category: category.replace(/\s+/g, ''), docType: doc, reason: reason.replace(/\s+/g, ' ').trim(), attachment: attachment.trim() || undefined, entries, merged: entries.length > 1, manual: true, reviewed: false });
   };
 

@@ -133,20 +133,26 @@ describe('테스트 2: 통합 규칙', () => {
     expect(buildCases([rec({ dateISO: '2026-10-02' }), rec({ dateISO: '2026-10-06' })], withDay).length).toBe(1);
   });
   it('재량휴업일 범위(방학)', () => {
-    const c2 = buildCalendar({ ...baseSettings, holidayRanges: [['2026-12-24', '2026-12-31']] });
-    expect(buildCases([rec({ dateISO: '2026-12-23' }), rec({ dateISO: '2027-01-01' })], c2).length).toBe(1); // 방학 다음 첫 등교일
-    expect(buildCases([rec({ dateISO: '2026-12-23' }), rec({ dateISO: '2027-01-04' })], c2).length).toBe(2); // 1/1 등교일을 건너뜀
-    const c3 = buildCalendar({ ...baseSettings, holidayRanges: [['2026-12-24', '2027-01-03']] });
-    expect(buildCases([rec({ dateISO: '2026-12-23' }), rec({ dateISO: '2027-01-04' })], c3).length).toBe(1);
+    const c2 = buildCalendar({ ...baseSettings, holidayRanges: [['2026-12-14', '2026-12-18']] });
+    expect(buildCases([rec({ dateISO: '2026-12-11' }), rec({ dateISO: '2026-12-21' })], c2).length).toBe(1); // 휴업 기간 다음 첫 등교일
+    expect(buildCases([rec({ dateISO: '2026-12-11' }), rec({ dateISO: '2026-12-22' })], c2).length).toBe(2); // 12/21 등교일을 건너뜀
   });
   it('정상 등교일이 중간에 있으면 통합하지 않음', () => {
     const cs = buildCases([rec({ dateISO: '2026-10-21' }), rec({ dateISO: '2026-10-23' })], cal);
     expect(cs.length).toBe(2);
   });
-  it('월이 바뀌는 연속 출결', () => {
-    const cs = buildCases([rec({ dateISO: '2026-10-30' }), rec({ dateISO: '2026-11-02' }), rec({ dateISO: '2026-11-03' })], cal);
-    expect(cs.length).toBe(1);
-    expect(cs[0].entries.length).toBe(3);
+  it('월이 바뀌는 연속 출결은 달별로 서류를 나눔', () => {
+    const cs = buildCases([rec({ dateISO: '2026-10-29' }), rec({ dateISO: '2026-10-30' }), rec({ dateISO: '2026-11-02' }), rec({ dateISO: '2026-11-03' })], cal);
+    expect(cs.map((c) => c.entries.map((e) => e.dateISO))).toEqual([
+      ['2026-10-29', '2026-10-30'],
+      ['2026-11-02', '2026-11-03'],
+    ]);
+    expect(cs[1].autoFlags.map((f) => f.code)).toEqual(['month-split']);
+    expect(canMerge(cs)).toMatch(/서로 다른 달/);
+  });
+  it('방학을 사이에 둔 연속 출결도 달이 다르면 나눔 (12월→1월)', () => {
+    const vac = buildCalendar({ ...baseSettings, holidayRanges: [['2026-12-24', '2027-01-03']] });
+    expect(buildCases([rec({ dateISO: '2026-12-23' }), rec({ dateISO: '2027-01-04' })], vac).length).toBe(2);
   });
   it('수업 있는 토요일은 등교일로 지정 가능', () => {
     const c = buildCalendar({ ...baseSettings, extraSchoolDays: ['2026-10-24'] });

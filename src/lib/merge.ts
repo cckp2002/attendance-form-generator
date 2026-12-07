@@ -9,6 +9,8 @@ export const normReason = (s: string) => s.replace(/\s+/g, ' ').trim();
 export const studentKeyOf = (r: Pick<RawRecord, 'grade' | 'classNo' | 'number' | 'name'>) =>
   `${r.grade}-${r.classNo}-${r.number}-${r.name}`;
 
+export const sameMonth = (a: string, b: string) => a.slice(0, 7) === b.slice(0, 7);
+
 let seq = 0;
 export const newCaseId = () => `case-${++seq}`;
 export function resetCaseIds() {
@@ -51,11 +53,15 @@ export function buildCases(records: RawRecord[], cal: Calendar): Case[] {
     for (const d of days) {
       const run = runs[runs.length - 1];
       const prev = run?.[run.length - 1];
-      if (prev && cal.isSchoolDay(d.dateISO) && cal.nextSchoolDay(prev.dateISO) === d.dateISO) {
+      const consecutive = !!prev && cal.isSchoolDay(d.dateISO) && cal.nextSchoolDay(prev.dateISO) === d.dateISO;
+      if (consecutive && sameMonth(prev!.dateISO, d.dateISO)) {
         run.push(d);
       } else {
         const flags: Flag[] = [];
-        if (prev) {
+        if (consecutive) {
+          // 출결 처리는 월 단위: 연속된 등교일이라도 달이 바뀌면 서류를 나눈다
+          flags.push({ level: 'info', code: 'month-split', message: '연속된 출결이지만 월 단위 처리를 위해 달이 바뀌는 곳에서 서류를 나눴습니다.' });
+        } else if (prev) {
           const between = cal.schoolDaysBetween(prev.dateISO, d.dateISO);
           if (between.length > 0 && between.length <= 3) {
             flags.push({
@@ -181,6 +187,9 @@ export function canMerge(cs: Case[]): string | null {
   if (new Set(cs.map((c) => c.studentKey)).size > 1) return '서로 다른 학생의 기록은 통합할 수 없습니다.';
   if (new Set(cs.map((c) => c.category)).size > 1) return '출결구분이 다른 기록은 통합할 수 없습니다. (별도 확인서로 유지)';
   if (cs.some((c) => !c.docType)) return '분류되지 않은 기록이 포함되어 있습니다.';
+  if (new Set(cs.flatMap((c) => c.entries.map((e) => e.dateISO.slice(0, 7)))).size > 1) {
+    return '서로 다른 달의 기록은 통합할 수 없습니다. (출결 서류는 월 단위로 작성)';
+  }
   return null;
 }
 
