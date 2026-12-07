@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { Calendar } from '../lib/calendar';
-import { parseDateString } from '../lib/dates';
 import { classKey, shortPeriod } from '../lib/format';
 import { canMerge, computeFlags, hasError, needsReview } from '../lib/merge';
 import { DOC_LABEL, DOC_ORDER, type Case, type DocType, type Flag, type RawRecord } from '../lib/types';
 import { StatCards } from './SummaryStep';
 import { DocBadge, FlagList } from './ui';
 
-export function ReviewStep({ cases, records, cal, selected, setSelected, onEdit, onPreview, onStudent, onMerge, onSplit, onReviewed, onBack, onNext, onSettings }: {
+export function ReviewStep({ periodBar, cases, records, cal, selected, setSelected, onEdit, onPreview, onStudent, onMerge, onSplit, onReviewed, onBack, onNext, onSettings }: {
+  periodBar: ReactNode;
   cases: Case[];
   records: RawRecord[];
   cal: Calendar;
@@ -26,22 +26,16 @@ export function ReviewStep({ cases, records, cal, selected, setSelected, onEdit,
   const [classSel, setClassSel] = useState('');
   const [q, setQ] = useState('');
   const [docSel, setDocSel] = useState<DocType | ''>('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
   const [onlyReview, setOnlyReview] = useState(false);
   const [mergeMsg, setMergeMsg] = useState('');
 
   const flags = useMemo(() => new Map<string, Flag[]>(cases.map((c) => [c.id, computeFlags(c, cal)])), [cases, cal]);
   const classes = useMemo(() => [...new Set(cases.map(classKey))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), [cases]);
 
-  const fromISO = parseDateString(from);
-  const toISO = parseDateString(to);
   const rows = cases.filter((c) => {
     if (classSel && classKey(c) !== classSel) return false;
     if (q.trim() && !c.name.includes(q.trim()) && !c.reason.includes(q.trim())) return false;
     if (docSel && c.docType !== docSel) return false;
-    if (fromISO && !c.entries.some((e) => e.dateISO >= fromISO)) return false;
-    if (toISO && !c.entries.some((e) => e.dateISO <= toISO)) return false;
     if (onlyReview && !needsReview(c, flags.get(c.id)!)) return false;
     return true;
   });
@@ -72,6 +66,7 @@ export function ReviewStep({ cases, records, cal, selected, setSelected, onEdit,
 
   return (
     <div>
+      {periodBar}
       <div className="card" style={{ paddingBottom: 8 }}>
         <h2>③ 통합 결과 검토</h2>
         <StatCards records={records} cases={cases} />
@@ -91,13 +86,8 @@ export function ReviewStep({ cases, records, cal, selected, setSelected, onEdit,
           <label>학생·사유 검색
             <input type="text" value={q} placeholder="이름 또는 사유" onChange={(e) => setQ(e.target.value)} aria-label="학생 이름 검색" style={{ width: 140 }} />
           </label>
-          <label>기간
-            <input type="text" value={from} placeholder="2026.10.01." onChange={(e) => setFrom(e.target.value)} aria-label="기간 시작" style={{ width: 120, borderColor: from && !fromISO ? 'var(--err)' : undefined }} />
-            ~
-            <input type="text" value={to} placeholder="2026.10.31." onChange={(e) => setTo(e.target.value)} aria-label="기간 끝" style={{ width: 120, borderColor: to && !toISO ? 'var(--err)' : undefined }} />
-          </label>
           <label><input type="checkbox" checked={onlyReview} onChange={(e) => setOnlyReview(e.target.checked)} /> 검토 필요만 ({reviewCount})</label>
-          <button className="btn sm" onClick={() => { setClassSel(''); setQ(''); setDocSel(''); setFrom(''); setTo(''); setOnlyReview(false); }}>필터 초기화</button>
+          <button className="btn sm" onClick={() => { setClassSel(''); setQ(''); setDocSel(''); setOnlyReview(false); }}>필터 초기화</button>
           <span className="spacer" style={{ flex: 1 }} />
           <button className="btn sm" onClick={onSettings}>휴업일 설정</button>
         </div>

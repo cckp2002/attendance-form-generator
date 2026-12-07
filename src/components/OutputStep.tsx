@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { Calendar } from '../lib/calendar';
 import { shortPeriod } from '../lib/format';
 import { computeFlags, hasError } from '../lib/merge';
@@ -16,7 +16,9 @@ export interface OutputActions {
   print: (cases: Case[]) => void;
 }
 
-export function OutputStep({ cases, selectedIds, cal, engine, opts, issueDate, setIssueDate, actions, onBack, onSettings, schoolName, teacherName, setTeacherName, attachment, setAttachment, setCaseAttachment, setCaseIssueDate, setCaseConfirmDate, onEditCase }: {
+export function OutputStep({ periodBar, label, cases, selectedIds, cal, engine, opts, issueDate, setIssueDate, actions, onBack, onSettings, schoolName, teacherName, setTeacherName, attachment, setAttachment, setCaseAttachment, setCaseIssueDate, setCaseConfirmDate, onEditCase }: {
+  periodBar: ReactNode;
+  label: string;
   setCaseIssueDate: (id: string, iso: string) => void;
   setCaseConfirmDate: (id: string, iso: string) => void;
   onEditCase: (id: string) => void;
@@ -49,6 +51,7 @@ export function OutputStep({ cases, selectedIds, cal, engine, opts, issueDate, s
 
   return (
     <div>
+      {periodBar}
       <div className="card">
         <h2>④ 확인서 생성 및 출력</h2>
         <div className="row">
@@ -87,7 +90,7 @@ export function OutputStep({ cases, selectedIds, cal, engine, opts, issueDate, s
                 <div className="small muted">{c.category} · {shortPeriod(c.entries, cal)}</div>
               </button>
             ))}
-            {!usable.length && <div className="muted" style={{ padding: 16 }}>출력할 확인서가 없습니다. 이전 단계에서 항목을 선택하세요.</div>}
+            {!usable.length && <div className="muted" style={{ padding: 16 }}>출력할 확인서가 없습니다. 출력 기간을 바꾸거나 이전 단계에서 항목을 선택하세요.</div>}
           </div>
         </div>
         <div>
@@ -132,8 +135,8 @@ export function OutputStep({ cases, selectedIds, cal, engine, opts, issueDate, s
         <span className="info">{actions.busy ? <><span className="spinner" /> {actions.busy}</> : `출력 대상 ${usable.length}건`}</span>
         <button className="btn" onClick={onBack}>← 검토로 돌아가기</button>
         <button className="btn" disabled={busy || !cur} onClick={() => actions.download([cur], fileNameFor(cur))}>이 확인서 PDF</button>
-        <button className="btn" disabled={busy || !usable.length} onClick={() => actions.download(usable, '출결확인서_선택항목.pdf')}>선택 항목 통합 PDF</button>
-        <button className="btn" disabled={busy || !all.length} onClick={() => actions.download(all, '출결확인서_전체.pdf')}>전체 통합 PDF</button>
+        <button className="btn" disabled={busy || !usable.length} onClick={() => actions.download(usable, `출결확인서_${label}_선택항목.pdf`)}>선택 항목 통합 PDF</button>
+        <button className="btn" disabled={busy || !all.length} onClick={() => actions.download(all, `출결확인서_${label}_전체.pdf`)}>기간 전체 통합 PDF</button>
         <button className="btn" disabled={busy || !usable.length} onClick={() => actions.zip(usable, false)}>개별 PDF ZIP</button>
         <button className="btn" disabled={busy || !usable.length} onClick={() => actions.zip(usable, true)}>학생별 폴더 ZIP</button>
         <button className="btn navy" disabled={busy || !usable.length} onClick={() => actions.print(usable)}>🖨 인쇄</button>

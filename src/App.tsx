@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { EditDialog } from './components/EditDialog';
+import { PeriodBar } from './components/PeriodBar';
 import { OutputStep, type OutputActions } from './components/OutputStep';
 import { PreviewDialog } from './components/PreviewDialog';
 import { ReviewStep } from './components/ReviewStep';
@@ -13,6 +14,7 @@ import { parseWorkbook } from './lib/excel';
 import { buildCases, mergeCases, resetCaseIds, splitCase } from './lib/merge';
 import type { PdfEngine, PdfOptions } from './lib/pdf/generate';
 import { buildZip, downloadBlob, makeEngine, printPdf, type CustomTemplates } from './lib/runtime';
+import { defaultPeriod, inPeriod, periodLabel, type Period } from './lib/period';
 import { sampleRecords } from './lib/sample';
 import { loadSettings, saveSettings } from './lib/settings';
 import type { Case, ParseIssue, RawRecord, Settings } from './lib/types';
@@ -36,6 +38,7 @@ export default function App() {
   const [records, setRecords] = useState<RawRecord[]>([]);
   const [issues, setIssues] = useState<ParseIssue[]>([]);
   const [cases, setCases] = useState<Case[]>([]);
+  const [period, setPeriod] = useState<Period>(() => defaultPeriod([]));
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [issueDate, setIssueDate] = useState(''); // '' = 출결 다음 등교일로 자동
   const [attachment, setAttachment] = useState(''); // 저장하지 않음 (출력할 때마다 입력)
@@ -90,6 +93,7 @@ export default function App() {
       resetCaseIds();
       const cs = buildCases(allRecs, cal);
       setRecords(allRecs);
+      setPeriod(defaultPeriod(allRecs));
       setIssues(allIssues);
       setCases(cs);
       setSelected(new Set(cs.map((c) => c.id)));
@@ -104,6 +108,7 @@ export default function App() {
     const recs = sampleRecords();
     resetCaseIds();
     const cs = buildCases(recs, cal);
+    setPeriod(defaultPeriod(recs));
     setFiles([]); setRecords(recs); setIssues([]); setCases(cs);
     setSelected(new Set(cs.map((c) => c.id)));
     setNotice({ level: 'ok', text: '가상 학생의 예시 데이터를 불러왔습니다. 실제 학생 정보가 아닙니다.' });
@@ -186,7 +191,7 @@ export default function App() {
     zip: (list, byStudent) =>
       run('ZIP을 만드는 중…', async () => {
         const bytes = await buildZip(engine!, list, opts, byStudent, (n, t) => setOutBusy(`PDF 생성 ${n}/${t}`));
-        downloadBlob(bytes, byStudent ? '출결확인서_학생별.zip' : '출결확인서_개별PDF.zip', 'application/zip');
+        downloadBlob(bytes, `출결확인서_${periodLabel(period)}_${byStudent ? '학생별' : '개별PDF'}.zip`, 'application/zip');
       }),
     print: (list) =>
       run('인쇄용 PDF를 만드는 중…', async () => {
@@ -194,6 +199,12 @@ export default function App() {
         printPdf(r.bytes);
       }),
   };
+
+  // 설정한 출력 기간에 해당하는 확인서만 검토·출력 화면에 넘긴다
+  const periodCases = cases.filter((c) => inPeriod(c, period));
+  const periodIds = new Set(periodCases.flatMap((c) => c.recordIds));
+  const periodRecords = records.filter((r) => periodIds.has(r.id));
+  const periodBar = <PeriodBar period={period} onChange={setPeriod} count={periodCases.length} total={cases.length} />;
 
   const maxStep = cases.length ? 4 : 1;
   const edit = cases.find((c) => c.id === editId) ?? null;
@@ -237,7 +248,8 @@ export default function App() {
         {step === 2 && <SummaryStep records={records} cases={cases} issues={issues} cal={cal} onBack={() => setStep(1)} onNext={() => setStep(3)} onSettings={() => setSettingsTab('holiday')} />}
         {step === 3 && (
           <ReviewStep
-            cases={cases} records={records} cal={cal} selected={selected} setSelected={setSelected}
+            periodBar={periodBar}
+            cases={periodCases} records={periodRecords} cal={cal} selected={selected} setSelected={setSelected}
             onEdit={setEditId} onPreview={setPreviewId} onStudent={setStudentKey}
             onMerge={doMerge} onSplit={doSplit}
             onReviewed={(id, v) => setCases((cs) => cs.map((c) => (c.id === id ? { ...c, reviewed: v } : c)))}
@@ -246,7 +258,8 @@ export default function App() {
         )}
         {step === 4 && (
           <OutputStep
-            cases={cases} selectedIds={selected} cal={cal} engine={engine} opts={opts}
+            periodBar={periodBar} label={periodLabel(period)}
+            cases={periodCases} selectedIds={selected} cal={cal} engine={engine} opts={opts}
             issueDate={issueDate} setIssueDate={setIssueDate} actions={actions}
             onBack={() => setStep(3)} onSettings={() => setSettingsTab('template')} schoolName={settings.schoolName}
             attachment={attachment} setAttachment={setAttachment}
