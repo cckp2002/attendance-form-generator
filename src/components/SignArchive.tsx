@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import JSZip from 'jszip';
 import type { PdfEngine } from '../lib/pdf/generate';
-import { buildZip, downloadBlob } from '../lib/runtime';
+import { buildZip, downloadBlob, printPdf } from '../lib/runtime';
 import { SignApi, type Connection, type SignItem } from '../lib/sign/api';
-import { loadSavedJob, monthLabel, resolveMonthCounts } from '../lib/sign/saved';
+import { loadSavedJob, monthLabel, resolveMonthCounts, type SavedJob } from '../lib/sign/saved';
+import { PdfView, type BuiltInfo } from './PdfView';
 import { Modal } from './ui';
 
 interface Row {
@@ -22,6 +23,8 @@ export function SignArchive({ conn, engine, onSetup, onClose }: { conn: Connecti
   const [onlyDone, setOnlyDone] = useState(false);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState<{ level: 'ok' | 'err'; text: string } | null>(null);
+  const [preview, setPreview] = useState<SavedJob | null>(null);
+  const [built, setBuilt] = useState<BuiltInfo | null>(null);
 
   const run = async (label: string, job: () => Promise<void>) => {
     setBusy(label);
@@ -89,6 +92,12 @@ export function SignArchive({ conn, engine, onSetup, onClose }: { conn: Connecti
       setMsg({ level: 'ok', text: `${monthLabel(month)} ${jobs.length}명의 서류를 내려받았습니다. 아직 서명하지 않은 칸은 비어 있습니다.` });
     });
 
+  const openPreview = (r: Row) =>
+    run('서류 불러오는 중…', async () => {
+      setBuilt(null);
+      setPreview(await loadSavedJob(api!, r.item.token, month));
+    });
+
   const remove = (r: Row) => {
     if (!window.confirm(`${r.item.student?.name ?? '이 학생'}의 서명 요청을 삭제할까요?\n이 링크의 서류와 서명이 모두(다른 달 서류 포함) 드라이브 휴지통으로 이동하며, 링크도 더 이상 열리지 않습니다.`)) return;
     void run('삭제 중…', async () => {
@@ -108,7 +117,7 @@ export function SignArchive({ conn, engine, onSetup, onClose }: { conn: Connecti
   }
 
   return (
-    <Modal wide title="서명 서류 보관함 (엑셀 없이 확인·내려받기)" onClose={onClose}
+    <Modal wide title="서명 서류 보관함 (엑셀 없이 확인·내려받기)" onClose={() => (preview ? setPreview(null) : onClose())}
       footer={<>
         <button className="btn" disabled={!!busy} onClick={load}>새로고침</button>
         <button className="btn primary" disabled={!!busy || !engine || !target.length} onClick={() => download(target, true)}>
@@ -146,6 +155,7 @@ export function SignArchive({ conn, engine, onSetup, onClose }: { conn: Connecti
                       {(r.item.signed.student || r.item.signed.guardian) && !done(r.item) && <span className="badge warn">일부 대기</span>}
                     </td>
                     <td className="row">
+                      <button className="btn sm" disabled={!!busy || !engine} onClick={() => openPreview(r)}>미리보기</button>
                       <button className="btn sm primary" disabled={!!busy || !engine} onClick={() => download([r], false)}>PDF 받기</button>
                       <button className="btn sm danger" disabled={!!busy} onClick={() => remove(r)}>삭제</button>
                     </td>
@@ -155,6 +165,20 @@ export function SignArchive({ conn, engine, onSetup, onClose }: { conn: Connecti
             </table>
           </div>
         </>
+      )}
+      {preview && (
+        <Modal wide title={`미리보기 — ${preview.request.student.name} · ${monthLabel(month)} ${preview.docs.length}건`} onClose={() => setPreview(null)}
+          footer={<>
+            <button className="btn" disabled={!built} onClick={() => built && downloadBlob(built.bytes, `${preview.request.student.name}_${month}_출결서류.pdf`)}>PDF 다운로드</button>
+            <button className="btn navy" disabled={!built} onClick={() => built && printPdf(built.bytes)}>🖨 인쇄</button>
+          </>}>
+          <div className="row small" style={{ marginBottom: 6 }}>
+            {preview.signed.student && <span className="badge ok">학생 서명 ✓</span>}
+            {preview.signed.guardian && <span className="badge ok">학부모 서명 ✓</span>}
+            {!preview.signed.student && !preview.signed.guardian && <span className="badge warn">아직 서명 없음</span>}
+          </div>
+          <PdfView engine={engine} cases={preview.docs} opts={preview.opts} onBuilt={setBuilt} />
+        </Modal>
       )}
     </Modal>
   );
