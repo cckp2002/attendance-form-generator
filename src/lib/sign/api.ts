@@ -154,21 +154,25 @@ export function isWebAppUrl(u: string): boolean {
 }
 
 /** 학생·학부모에게 보낼 링크. 서명 서버 주소는 링크에 함께 담긴다(비밀번호는 담지 않음). */
-export function buildLink(base: string, token: string, serverUrl: string): string {
+export type LinkRole = 'student' | 'guardian';
+
+export function buildLink(base: string, token: string, serverUrl: string, role?: LinkRole): string {
+  const tail = role ? (role === 'student' ? '/s' : '/g') : '';
   // 항상 같은 앞·뒷부분은 빼고 배포 ID만 담아 링크를 짧게 만든다
   const plain = serverUrl.match(/^https:\/\/script\.google\.com\/macros\/s\/([\w-]+)\/exec$/);
-  if (plain) return `${base}#/s/${token}/${plain[1]}`;
+  if (plain) return `${base}#/s/${token}/${plain[1]}${tail}`;
   const dom = serverUrl.match(/^https:\/\/script\.google\.com\/a\/macros\/([^/]+)\/s\/([\w-]+)\/exec$/);
-  if (dom) return `${base}#/s/${token}/${dom[2]}.${dom[1]}`; // ID에는 점이 없으므로 첫 점이 구분자
+  if (dom) return `${base}#/s/${token}/${dom[2]}.${dom[1]}${tail}`; // ID에는 점이 없으므로 첫 점이 구분자
   return `${base}#/sign/${token}/${encodeURIComponent(serverUrl)}`;
 }
-export function parseLink(hash: string): { token: string; serverUrl: string } | null {
-  const short = hash.match(/^#\/s\/([0-9a-f]{24,40})\/([\w-]+)(?:\.([\w.-]+))?$/);
+export function parseLink(hash: string): { token: string; serverUrl: string; role?: LinkRole } | null {
+  const short = hash.match(/^#\/s\/([0-9a-f]{24,40})\/([\w-]+)(?:\.([\w.-]+))?(?:\/([sg]))?$/);
   if (short) {
     const serverUrl = short[3]
       ? `https://script.google.com/a/macros/${short[3]}/s/${short[2]}/exec`
       : `https://script.google.com/macros/s/${short[2]}/exec`;
-    return isWebAppUrl(serverUrl) ? { token: short[1], serverUrl } : null;
+    const role: LinkRole | undefined = short[4] === 's' ? 'student' : short[4] === 'g' ? 'guardian' : undefined;
+    return isWebAppUrl(serverUrl) ? { token: short[1], serverUrl, role } : null;
   }
   const m = hash.match(/^#\/sign\/([0-9a-f]{24,40})\/(.+)$/);
   if (!m) return null;

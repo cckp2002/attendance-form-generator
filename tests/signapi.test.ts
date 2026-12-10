@@ -125,6 +125,12 @@ describe('링크', () => {
     expect(parseLink(l2.slice(l2.indexOf('#')))).toEqual({ token, serverUrl: dom });
     const legacy = '#/sign/' + 'b2'.repeat(20) + '/' + encodeURIComponent(URL_OK);
     expect(parseLink(legacy)).toEqual({ token: 'b2'.repeat(20), serverUrl: URL_OK });
+    // 학생용/학부모용 링크는 끝 표시로 구분
+    const ls = buildLink('https://x/', token, URL_OK, 'student');
+    const lg = buildLink('https://x/', token, dom, 'guardian');
+    expect(ls.endsWith('/s')).toBe(true);
+    expect(parseLink(ls.slice(ls.indexOf('#')))).toEqual({ token, serverUrl: URL_OK, role: 'student' });
+    expect(parseLink(lg.slice(lg.indexOf('#')))).toEqual({ token, serverUrl: dom, role: 'guardian' });
   });
 });
 

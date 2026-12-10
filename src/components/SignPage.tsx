@@ -11,7 +11,7 @@ import { SignaturePad, type PadHandle } from './SignaturePad';
 type Role = 'student' | 'guardian';
 
 /** 학생·학부모가 링크로 들어와 서류를 확인하고 서명하는 화면 (로그인 불필요) */
-export function SignPage({ token, serverUrl }: { token: string; serverUrl: string }) {
+export function SignPage({ token, serverUrl, role }: { token: string; serverUrl: string; role?: Role }) {
   const api = useMemo(() => new SignApi(serverUrl, ''), [serverUrl]);
   const [req, setReq] = useState<SignRequest | null>(null);
   const [signed, setSigned] = useState<SignStatus>({});
@@ -39,9 +39,12 @@ export function SignPage({ token, serverUrl }: { token: string; serverUrl: strin
   if (error) return <Shell><div className="notice err" role="alert">{error}</div></Shell>;
   if (!req || !cal || !opts) return <Shell><div className="muted"><span className="spinner" /> 불러오는 중…</div></Shell>;
 
-  const need = (['student', 'guardian'] as Role[]).filter((r) => req.require[r] && !signed[r]);
+  // 링크에 서명자(학생/학부모)가 정해져 있으면 그 서명란만 보여 준다
+  const mine = (['student', 'guardian'] as Role[]).filter((r) => !role || r === role);
+  const need = mine.filter((r) => req.require[r] && !signed[r]);
   const roleLabel: Record<Role, string> = { student: '학생', guardian: '학부모(보호자)' };
-  const allDone = (['student', 'guardian'] as Role[]).every((r) => !req.require[r] || signed[r]);
+  const allDone = mine.every((r) => !req.require[r] || signed[r]);
+  const notNeeded = !!role && !req.require[role];
 
   const submit = async () => {
     setError('');
@@ -76,7 +79,9 @@ export function SignPage({ token, serverUrl }: { token: string; serverUrl: strin
         </ul>
       </div>
 
-      {allDone ? (
+      {notNeeded ? (
+        <div className="notice warn" role="alert">이 링크로는 {roleLabel[role!]} 서명을 받지 않습니다. 담임 선생님께 확인해 주세요.</div>
+      ) : allDone ? (
         <div className="notice ok" role="status"><b>서명이 완료되었습니다.</b> 담임 선생님께 전달되었으니 이 창을 닫으셔도 됩니다.</div>
       ) : (
         <div className="card">

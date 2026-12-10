@@ -9,5 +9,5 @@ import './styles.css';
 const link = parseLink(location.hash);
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>{link ? <SignPage token={link.token} serverUrl={link.serverUrl} /> : <App />}</StrictMode>,
+  <StrictMode>{link ? <SignPage token={link.token} serverUrl={link.serverUrl} role={link.role} /> : <App />}</StrictMode>,
 );

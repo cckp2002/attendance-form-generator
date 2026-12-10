@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { SignApi, buildLink, type Connection, type SignItem, type SignRequest } from '../lib/sign/api';
+import { SignApi, buildLink, type Connection, type LinkRole, type SignItem, type SignRequest } from '../lib/sign/api';
 import { docFingerprint } from '../lib/sign/fingerprint';
 import { fileNameFor, type PdfEngine, type PdfOptions } from '../lib/pdf/generate';
 import { buildZip, downloadBlob } from '../lib/runtime';
@@ -104,7 +104,10 @@ export function SignPanel({ conn, engine, cases, opts, calendar, setGuardianName
       setMsg({ level: 'warn', text: '자동 복사가 막혀 있습니다. 링크 칸을 눌러 직접 복사하세요.' });
     }
   };
-  const linkOf = (key: string) => (items[key] ? buildLink(base, items[key].token, conn!.url) : '');
+  // 서명자별로 따로 보낼 수 있도록 학생용·학부모용 링크를 구분한다 (받는 서명이 하나뿐이면 그 링크만)
+  const ROLE_LABEL: Record<LinkRole, string> = { student: '학생', guardian: '학부모' };
+  const rolesOf = (it: SignItem): LinkRole[] => (['student', 'guardian'] as LinkRole[]).filter((r) => it.require?.[r] ?? true);
+  const linksOf = (it: SignItem) => rolesOf(it).map((r) => ({ role: r, label: ROLE_LABEL[r], link: buildLink(base, it.token, conn!.url, r) }));
 
   /** 저장된 서류(엑셀 없이)를 PDF로 내려받기 */
   const downloadSaved = (list: SignItem[], zip: boolean) =>
@@ -130,8 +133,8 @@ export function SignPanel({ conn, engine, cases, opts, calendar, setGuardianName
       setMsg({ level: 'ok', text: `${jobs.length}명의 서류를 내려받았습니다. 아직 서명하지 않은 칸은 비어 있습니다.` });
     });
 
-  const noticeText = (name: string, n: number, link: string) =>
-    `[${opts.schoolName}] 출결 서류 전자서명 요청\n${name} 학생의 출결 서류 ${n}건입니다. 아래 링크에서 내용을 확인하고 서명해 주세요.\n${link}`;
+  const noticeText = (name: string, n: number, link: string, who: string) =>
+    `[${opts.schoolName}] 출결 서류 전자서명 요청 (${who})\n${name} 학생의 출결 서류 ${n}건입니다. ${who}께서 아래 링크에서 내용을 확인하고 서명해 주세요.\n${link}`;
 
   const importOne = (key: string) =>
     run('서명 불러오는 중…', async () => {
@@ -166,7 +169,7 @@ export function SignPanel({ conn, engine, cases, opts, calendar, setGuardianName
     );
   }
 
-  const allText = students.filter((s) => items[s.key]).map((s) => `[${s.first.name}] ${linkOf(s.key)}`).join('\n');
+  const allText = students.filter((s) => items[s.key]).flatMap((s) => linksOf(items[s.key]).map((l) => `[${s.first.name} ${l.label}] ${l.link}`)).join('\n');
   return (
     <Modal wide title="전자서명 링크 · 현황" onClose={onClose}
       footer={<>
@@ -203,11 +206,14 @@ export function SignPanel({ conn, engine, cases, opts, calendar, setGuardianName
                   <td>
                     {!it ? <button className="btn sm primary" disabled={!!busy} onClick={() => create([s.key])}>링크 만들기</button> : (
                       <>
-                        <div className="row">
-                          <input type="text" readOnly value={linkOf(s.key)} onFocus={(e) => e.currentTarget.select()} aria-label={`${s.first.name} 서명 링크`} style={{ width: 180 }} />
-                          <button className="btn sm" onClick={() => copy(linkOf(s.key))}>링크 복사</button>
-                          <button className="btn sm" onClick={() => copy(noticeText(s.first.name, s.docs.length, linkOf(s.key)))}>안내문 복사</button>
-                        </div>
+                        {linksOf(it).map((l) => (
+                          <div className="row" key={l.role} style={{ marginBottom: 4 }}>
+                            <b style={{ minWidth: 44 }}>{l.label}용</b>
+                            <input type="text" readOnly value={l.link} onFocus={(e) => e.currentTarget.select()} aria-label={`${s.first.name} ${l.label} 서명 링크`} style={{ width: 160 }} />
+                            <button className="btn sm" onClick={() => copy(l.link)}>링크 복사</button>
+                            <button className="btn sm" onClick={() => copy(noticeText(s.first.name, s.docs.length, l.link, l.label))}>안내문 복사</button>
+                          </div>
+                        ))}
                         <div className="row" style={{ marginTop: 4 }}>
                           {it.signed.student && <span className="badge ok">학생 서명 ✓</span>}
                           {it.signed.guardian && <span className="badge ok">학부모 서명 ✓</span>}
@@ -244,7 +250,7 @@ export function SignPanel({ conn, engine, cases, opts, calendar, setGuardianName
                   </td>
                   <td className="row">
                     <button className="btn sm primary" disabled={!!busy || !engine} onClick={() => downloadSaved([it], false)}>PDF 받기</button>
-                    <button className="btn sm" onClick={() => copy(noticeText(it.student?.name ?? '', it.docCount ?? 0, buildLink(base, it.token, conn.url)))}>안내문 복사</button>
+                    {linksOf(it).map((l) => <button key={l.role} className="btn sm" onClick={() => copy(noticeText(it.student?.name ?? '', it.docCount ?? 0, l.link, l.label))}>{l.label}용 안내문 복사</button>)}
                     <button className="btn sm danger" disabled={!!busy} onClick={async () => { await run('삭제 중…', async () => { await api!.remove([it.token]); setMsg({ level: 'ok', text: '드라이브의 서명 요청을 삭제(휴지통)했습니다.' }); }); void refresh(); }}>삭제</button>
                   </td>
                 </tr>
