@@ -16,7 +16,9 @@ export interface OutputActions {
   print: (cases: Case[]) => void;
 }
 
-export function OutputStep({ periodBar, label, cases, selectedIds, cal, engine, opts, issueDate, setIssueDate, actions, onBack, onSettings, schoolName, teacherName, setTeacherName, attachment, setAttachment, setCaseAttachment, setCaseIssueDate, setCaseConfirmDate, onEditCase }: {
+export function OutputStep({ periodBar, label, cases, selectedIds, cal, engine, opts, issueDate, setIssueDate, actions, onBack, onSettings, schoolName, teacherName, setTeacherName, attachment, setAttachment, setCaseAttachment, setCaseIssueDate, setCaseConfirmDate, onEditCase, setGuardianName, onSign }: {
+  onSign: () => void;
+  setGuardianName: (studentKey: string, name: string) => void;
   periodBar: ReactNode;
   label: string;
   setCaseIssueDate: (id: string, iso: string) => void;
@@ -103,6 +105,10 @@ export function OutputStep({ periodBar, label, cases, selectedIds, cal, engine, 
                 <button className="btn sm" disabled={idx <= 0} onClick={() => setIdx(idx - 1)}>◀ 이전</button>
                 <button className="btn sm" disabled={idx >= usable.length - 1} onClick={() => setIdx(idx + 1)}>다음 ▶</button>
               </div>
+              <label className="row" style={{ marginBottom: 8 }}>
+                <b>학부모 이름</b>
+                <input type="text" value={cur.guardianName ?? ''} onChange={(e) => setGuardianName(cur.studentKey, e.target.value)} placeholder="입력하면 이 학생의 모든 서류 '보호자' 줄에 인쇄" aria-label={`${cur.name} 학부모 이름`} style={{ flex: 1, minWidth: 220 }} />
+              </label>
               <div className="row" style={{ marginBottom: 8 }}>
                 <b>{cur.docType === 'absence' ? '신고서 작성일' : '작성일'}</b>
                 <input type="date" value={curDates!.issue} onChange={(e) => e.target.value && setCaseIssueDate(cur.id, e.target.value)} aria-label={`${cur.name} 작성일`} />
@@ -139,6 +145,7 @@ export function OutputStep({ periodBar, label, cases, selectedIds, cal, engine, 
         <button className="btn" disabled={busy || !all.length} onClick={() => actions.download(all, `출결확인서_${label}_전체.pdf`)}>기간 전체 통합 PDF</button>
         <button className="btn" disabled={busy || !usable.length} onClick={() => actions.zip(usable, false)}>개별 PDF ZIP</button>
         <button className="btn" disabled={busy || !usable.length} onClick={() => actions.zip(usable, true)}>학생별 폴더 ZIP</button>
+        <button className="btn" disabled={busy || !usable.length} onClick={onSign}>✍ 전자서명 링크</button>
         <button className="btn navy" disabled={busy || !usable.length} onClick={() => actions.print(usable)}>🖨 인쇄</button>
       </div>
     </div>

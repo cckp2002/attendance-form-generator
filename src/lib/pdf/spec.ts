@@ -30,6 +30,9 @@ export interface TemplateSpec {
   studentSign: { y: number } | null;
   /** 담임 서명란 기준선 y (이름은 "담임 :"과 "(인)" 사이에 씀) */
   teacherY: number;
+  /** 보호자 줄 기준선 y, 서명 그림 중심 x ("(인)" 자리) */
+  guardianY: number;
+  signX: number;
   dates: DateSlot[];
 }
 
@@ -59,6 +62,8 @@ export const SPECS: Record<DocType, TemplateSpec> = {
     nameLine: { y: 642.9, labelX: 376.6 },
     studentSign: { y: 465.2 },
     teacherY: 196.5,
+    guardianY: 442.9,
+    signX: 486.5,
     dates: [
       { yearX: 355.7, monthX: 420.6, dayX: 466.1, y: 490.3 },
       { yearX: 357.0, monthX: 428.5, dayX: 473.9, y: 222.4 },
@@ -84,6 +89,8 @@ export const SPECS: Record<DocType, TemplateSpec> = {
     nameLine: { y: 555.4, labelX: 376.6 },
     studentSign: { y: 256.2 },
     teacherY: 192.1,
+    guardianY: 222.7,
+    signX: 493,
     dates: [{ yearX: 359.0, monthX: 423.9, dayX: 462.8, y: 299.4 }],
   },
   late: {
@@ -107,6 +114,8 @@ export const SPECS: Record<DocType, TemplateSpec> = {
     // 원본 지각 양식에는 "학생 :" 오른쪽 이름 자리표시자가 없어 다른 양식과 동일하게 이름을 채운다
     studentSign: { y: 242.5 },
     teacherY: 181.5,
+    guardianY: 212.0,
+    signX: 493,
     dates: [{ yearX: 355.7, monthX: 420.6, dayX: 466.1, y: 284.1 }],
   },
   result: {
@@ -129,6 +138,8 @@ export const SPECS: Record<DocType, TemplateSpec> = {
     nameLine: { y: 592.9, labelX: 376.6 },
     studentSign: { y: 290.2 },
     teacherY: 226.2,
+    guardianY: 256.8,
+    signX: 493,
     dates: [{ yearX: 355.7, monthX: 420.6, dayX: 466.1, y: 333.5 }],
   },
 };

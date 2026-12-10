@@ -216,6 +216,7 @@ export class PdfEngine {
       page.drawPage(emb, { x: 0, y: 0, width: emb.width, height: emb.height });
       const w = (m: string) => warnings.push({ caseId: c.id, message: m });
       const ap = this.drawDoc(page, font, spec, c, opts, customSchool, w);
+      await this.drawSignatures(out, page, spec, c);
       if (ap) this.drawAppendix(out, font, bold, c, ap);
     }
     // 글꼴에 없는 글자 안내 (수집 단계에서 확인)
@@ -224,6 +225,26 @@ export class PdfEngine {
     }
     const bytes = await out.save();
     return { bytes, pageCount: out.getPageCount(), warnings };
+  }
+
+  /** 전자서명 그림을 "(인)" 자리에 넣는다 (학생·보호자 각각, 있을 때만) */
+  private async drawSignatures(out: PDFDocument, page: PDFPage, spec: TemplateSpec, c: Case) {
+    const put = async (dataUrl: string | undefined, lineY: number | undefined) => {
+      if (!dataUrl || lineY === undefined) return;
+      const b64 = dataUrl.split(',')[1] ?? '';
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const img = await out.embedPng(bytes);
+      const maxW = 56;
+      const maxH = 28;
+      const k = Math.min(maxW / img.width, maxH / img.height);
+      const w = img.width * k;
+      const h = img.height * k;
+      page.drawImage(img, { x: spec.signX - w / 2, y: lineY + 5 - h / 2, width: w, height: h });
+    };
+    await put(c.signStudent, spec.studentSign?.y);
+    await put(c.signGuardian, spec.guardianY);
   }
 
   // ───────────────────────── 본문 그리기 ─────────────────────────
@@ -259,6 +280,10 @@ export class PdfEngine {
     text('명 :', spec.nameLine.labelX, spec.nameLine.y, 15);
     textAlign(c.name, 496.5, spec.nameLine.y, 15, 'right');
     if (spec.studentSign) textAlign(c.name, 428, spec.studentSign.y, 13.5, 'center');
+
+    // 보호자 이름 (교사가 입력했거나 보호자가 서명하며 입력한 경우)
+    const guardian = (c.guardianName ?? '').trim();
+    if (guardian) textAlign(guardian, 428, spec.guardianY, 13.5, 'center');
 
     // 담임교사 이름 ("담임 :"과 "(인)" 사이, 비워 두면 공란)
     const teacher = (opts.teacherName ?? '').trim();
