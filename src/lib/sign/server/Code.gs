@@ -5,7 +5,7 @@
  */
 const KEY = '__KEY__'; // 프로그램이 자동으로 채워 줍니다 (교사 전용 비밀번호)
 const FOLDER_NAME = '출결서명';
-const VERSION = 2;
+const VERSION = 3;
 const MAX_PNG = 250000; // 서명 그림 최대 크기(문자 수)
 
 function doGet() {
@@ -78,7 +78,12 @@ function handle_(b) {
         const f = it.next();
         if (!/\.json$/.test(f.getName())) continue;
         const d = JSON.parse(f.getBlob().getDataAsString());
-        out.push({ token: d.token, createdAt: d.createdAt, signed: d.signed, names: d.names || {}, studentKey: d.request && d.request.studentKey, require: d.request && d.request.require, student: d.request && d.request.student, docCount: d.request && d.request.docs ? d.request.docs.length : 0 });
+        const mc = {};
+        ((d.request && d.request.docs) || []).forEach(function (c) {
+          const m = c.entries && c.entries[0] && String(c.entries[0].dateISO).slice(0, 7);
+          if (m) mc[m] = (mc[m] || 0) + 1;
+        });
+        out.push({ monthCounts: mc, token: d.token, createdAt: d.createdAt, signed: d.signed, names: d.names || {}, studentKey: d.request && d.request.studentKey, require: d.request && d.request.require, student: d.request && d.request.student, docCount: d.request && d.request.docs ? d.request.docs.length : 0 });
       }
       return { ok: true, items: out };
     }

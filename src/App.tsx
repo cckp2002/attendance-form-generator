@@ -5,6 +5,7 @@ import { OutputStep, type OutputActions } from './components/OutputStep';
 import { PreviewDialog } from './components/PreviewDialog';
 import { ReviewStep } from './components/ReviewStep';
 import { SignPanel, type SignedApply } from './components/SignPanel';
+import { SignArchive } from './components/SignArchive';
 import { docFingerprint } from './lib/sign/fingerprint';
 import { SignSetupDialog } from './components/SignSetupDialog';
 import { loadConnection, type Connection } from './lib/sign/api';
@@ -47,6 +48,7 @@ export default function App() {
   const [issueDate, setIssueDate] = useState(''); // '' = 출결 다음 등교일로 자동
   const [conn, setConn] = useState<Connection | null>(loadConnection);
   const [signSetup, setSignSetup] = useState(false);
+  const [archive, setArchive] = useState(false);
   const [signPanel, setSignPanel] = useState(false);
   const [attachment, setAttachment] = useState(''); // 저장하지 않음 (출력할 때마다 입력)
   const [busy, setBusy] = useState(false);
@@ -241,6 +243,7 @@ export default function App() {
           {cases.length > 0 && files.length > 0 && ` · ${[...new Set(files.filter((f) => f.count).map((f) => `${f.grade}학년 ${f.classNo}반`))].join(', ')}`}
         </span>
         <span className="spacer" />
+        <button className="btn sm primary" onClick={() => setArchive(true)}>서명 서류 보관함</button>
         <button className="btn sm" onClick={() => setSignSetup(true)}>{conn ? '서명 연동 ✓' : '서명 연동'}</button>
         <button className="btn sm" onClick={() => setSettingsTab('template')}>PDF 양식 설정</button>
         <button className="btn sm" onClick={() => setSettingsTab('holiday')}>휴업일 설정</button>
@@ -309,10 +312,11 @@ export default function App() {
       )}
       {studentKey && <StudentDialog studentKey={studentKey} cases={cases} records={records} cal={cal} onClose={() => setStudentKey(null)} onPreview={(id) => { setStudentKey(null); setPreviewId(id); }} onEdit={(id) => { setStudentKey(null); setEditId(id); }} />}
       {signPanel && (
-        <SignPanel conn={conn} engine={engine} cases={periodCases.filter((c) => c.docType)} opts={opts} calendar={settings}
+        <SignPanel conn={conn} cases={periodCases.filter((c) => c.docType)} opts={opts} calendar={settings}
           setGuardianName={(key, name) => setCases((cs) => cs.map((c) => (c.studentKey === key ? { ...c, guardianName: name || undefined } : c)))}
           onApply={applySigned} onSetup={() => { setSignPanel(false); setSignSetup(true); }} onClose={() => setSignPanel(false)} />
       )}
+      {archive && <SignArchive conn={conn} engine={engine} onSetup={() => { setArchive(false); setSignSetup(true); }} onClose={() => setArchive(false)} />}
       {signSetup && <SignSetupDialog conn={conn} onChange={setConn} onClose={() => setSignSetup(false)} />}
       {settingsTab && <SettingsDialog settings={settings} custom={custom} initialTab={settingsTab} onSave={onSaveSettings} onCustom={setCustom} onClose={() => setSettingsTab(null)} />}
     </div>

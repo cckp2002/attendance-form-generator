@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SignApi, SignError, buildLink, isWebAppUrl, parseLink, type SignRequest } from '../src/lib/sign/api';
 import { createMockServer } from './helpers/mockGas';
-import { loadSavedJob } from '../src/lib/sign/saved';
+import { loadSavedJob, monthCountsOf, resolveMonthCounts } from '../src/lib/sign/saved';
 import { buildCases } from '../src/lib/merge';
 import { buildCalendar } from '../src/lib/calendar';
 import { sampleRecords } from '../src/lib/sample';
@@ -110,6 +110,30 @@ describe('엑셀 없이 저장된 서류 내려받기', () => {
     const r = await new PdfEngine(loadAssets()).build(job.docs, job.opts);
     const pages = (await extractPages(r.bytes)).map((p) => p.replace(/\s+/g, ''));
     expect(pages.filter((p) => p.includes('가상학부모')).length).toBe(3);
+  });
+});
+
+describe('보관함: 월별 분류', () => {
+  it('서류를 달별로 나누고, 선택한 달의 서류만 불러온다 (서버 v3 목록·예전 서버 모두)', async () => {
+    const { teacher, srv } = await setup();
+    const cal = buildCalendar(DEFAULT_SETTINGS);
+    const docs = buildCases(sampleRecords(), cal).filter((c) => c.docType);
+    const counts = monthCountsOf(docs);
+    const months = Object.keys(counts).sort();
+    expect(months.length).toBeGreaterThanOrEqual(2); // 예시 데이터에 달이 바뀌는 결석이 있음
+    const r0 = req({ student: true, guardian: true });
+    const token = await teacher.create({ ...r0, docs, docFps: docs.map(() => 'x'), render: { ...r0.render, calendar: DEFAULT_SETTINGS } });
+    const [it] = await teacher.list();
+    expect(it.monthCounts).toEqual(counts);
+    // 예전 서버처럼 monthCounts가 없어도 요청을 열어 계산
+    const old = { ...it, monthCounts: undefined };
+    expect((await resolveMonthCounts(teacher, [old]))[token]).toEqual(counts);
+    const api = new SignApi(URL_OK, KEY, srv.fetcher);
+    const m0 = months[0];
+    const job = await loadSavedJob(api, token, m0);
+    expect(job.docs).toHaveLength(counts[m0]);
+    expect(job.docs.every((d) => d.entries[0].dateISO.startsWith(m0))).toBe(true);
+    expect((await loadSavedJob(api, token)).docs).toHaveLength(docs.length);
   });
 });
 

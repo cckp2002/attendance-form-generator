@@ -37,6 +37,8 @@ export interface SignItem {
   /** 저장된 서류의 학생 정보·서류 수 (서버 스크립트 v2 이상) */
   student?: SignRequest['student'];
   docCount?: number;
+  /** 월(YYYY-MM)별 서류 수 (서버 스크립트 v3 이상, 이전 버전은 없음) */
+  monthCounts?: Record<string, number>;
 }
 
 export interface SignedItem extends SignItem {
